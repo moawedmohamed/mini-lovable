@@ -1,13 +1,31 @@
 import { tool } from "@langchain/core/tools";
-import { realpath, writeFile } from "node:fs/promises";
+import { mkdir, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import z from "zod";
 import { isOutsideWorkspace } from "./path-utils.js";
+
+async function nearestExistingPath(target: string): Promise<string> {
+    let current = target;
+    while (true) {
+        try {
+            return await realpath(current);
+        } catch (error) {
+            if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+                throw error;
+            }
+            const parent = path.dirname(current);
+            if (parent === current) {
+                return current;
+            }
+            current = parent;
+        }
+    }
+}
+
 export const createProjectFile = (workspace: string) => tool(
     async ({ filePath, content }) => {
         const workspacePath = await realpath(workspace);
 
-        // 2. Reject absolute paths
         if (path.isAbsolute(filePath)) {
             throw new Error("File path must be relative");
         }
@@ -17,11 +35,17 @@ export const createProjectFile = (workspace: string) => tool(
         ) {
             throw new Error("File path is outside the workspace");
         }
-        const parentDir = await realpath(path.dirname(resolvedFilePath));
-        if (isOutsideWorkspace(workspacePath, parentDir)) {
+        const parentDir = path.dirname(resolvedFilePath);
+        const existingAncestor = await nearestExistingPath(parentDir);
+        if (isOutsideWorkspace(workspacePath, existingAncestor)) {
             throw new Error("Parent directory is outside the workspace");
         }
-        const safeFilePath = path.join(parentDir, path.basename(resolvedFilePath));
+        await mkdir(parentDir, { recursive: true });
+        const safeParentDir = await realpath(parentDir);
+        if (isOutsideWorkspace(workspacePath, safeParentDir)) {
+            throw new Error("Parent directory is outside the workspace");
+        }
+        const safeFilePath = path.join(safeParentDir, path.basename(resolvedFilePath));
         await writeFile(safeFilePath, content, { encoding: "utf-8", flag: "wx" });
         return JSON.stringify({
             filePath: resolvedFilePath,
@@ -31,7 +55,7 @@ export const createProjectFile = (workspace: string) => tool(
     ,
     {
         name: "createProjectFile",
-        description: "Creates a new file in the project workspace with the specified content",
+        description: "Creates a new file in the project workspace with the specified content, creating any missing parent directories",
         schema: z.object({
             filePath: z.string().describe("The relative path to the new file within the project workspace"),
             content: z.string().describe("The content to write into the new file"),

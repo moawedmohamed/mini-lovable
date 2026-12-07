@@ -42,13 +42,13 @@ async function walk(
     return files;
 }
 
-export const listProjectFiles = tool(
-    async ({ projectPath, recursive, maxDepth }) => {
+export const listProjectFiles = (workspace: string) => tool(
+    async ({ recursive, maxDepth }) => {
         try {
-            const files = await walk(projectPath, projectPath, recursive, maxDepth);
+            const files = await walk(workspace, workspace, recursive, maxDepth);
             files.sort();
             return JSON.stringify({
-                projectPath,
+                workspace,
                 count: files.length,
                 files,
             });
@@ -60,9 +60,8 @@ export const listProjectFiles = tool(
     {
         name: "ListProjectFiles",
         description:
-            "List the files in a project directory. Skips common generated or dependency folders such as node_modules, .git, dist and build. Returns a JSON object with the project path, file count and relative file paths.",
+            "List the files in the project workspace. Skips common generated or dependency folders such as node_modules, .git, dist and build. Returns a JSON object with the workspace path, file count and relative file paths.",
         schema: z.object({
-            projectPath: z.string().describe("The path to the project directory."),
             recursive: z
                 .boolean()
                 .optional()

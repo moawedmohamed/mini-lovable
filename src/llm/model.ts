@@ -6,22 +6,38 @@ import { listProjectFiles } from "../tools/listProjectfiles.js";
 import { createProjectFile } from "../tools/createProjectFile.js";
 import { updateProjectFile } from "../tools/updateProjectFile.js";
 import { runBuildProject } from "../tools/runBuildProject.js";
+import path from "node:path";
+import { stat } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 
 export const model = new ChatOllama({
     baseUrl: env.OLLAMA_BASE_URL,
     model: env.OLLAMA_MODEL
 })
 
-const workspace = process.cwd();
+export async function createToolList(workspace: string) {
+    const resolvedworkspace = path.resolve(workspace)
+    const correctpath = await realpath(resolvedworkspace);
+                                
+    const isDir = await stat(correctpath)
+    if (isDir.isDirectory() === false) {
+        throw new Error(`The path "${correctpath}" is not a directory.`);
+    }
 
-export const tools = [
-    getProjectInfo,
-    listProjectFiles,
-    readFileFromProject(workspace),
-    createProjectFile(workspace),
-    updateProjectFile(workspace),
-    runBuildProject(workspace),
-];
+    const tools = [
+        getProjectInfo(correctpath),
+        listProjectFiles(correctpath),
+        readFileFromProject(correctpath),
+        createProjectFile(correctpath),
+        updateProjectFile(correctpath),
+        runBuildProject(correctpath),
+    ];
+    return tools;
+}
+export async function createModelWithTools(workspace: string) {
+    const tools = await createToolList(workspace);
 
-export const modelWithTools = model.bindTools(tools);
+    return model.bindTools(tools);
+}
+
 

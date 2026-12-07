@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
-export const getProjectInfo = tool( 
-    async ({ projectPath }) => {
-        const packagePath = path.join(projectPath, "package.json");
+export const getProjectInfo = (workspace: string) => tool(
+    async () => {
+        const packagePath = path.join(workspace, "package.json");
         try {
             const packageJson = await readFile(packagePath, "utf-8");
             const packageData = JSON.parse(packageJson) as {
@@ -26,9 +26,7 @@ export const getProjectInfo = tool(
     {
         name: "GetProjectInfo",
         description:
-            "Get information about a project by its name. Returns a JSON object with the project name and description.",
-        schema: z.object({
-            projectPath: z.string().describe("The path to the project directory."),
-        }),
+            "Get information about the project in the workspace. Returns a JSON object with the project name and dependencies.",
+        schema: z.object({}),
     },
 );
